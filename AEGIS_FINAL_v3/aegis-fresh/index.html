@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AEGIS AI — Deepfake Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#050a0f;--s1:#0a1520;--s2:#0d1d2e;--acc:#00c8ff;--txt:#d8eaf8;--mut:#5a7a99;--dng:#ff4d6d;--saf:#00ff9d;--wrn:#ffa500;--bdr:rgba(0,200,255,0.12);--fn:'Syne',sans-serif;--fm:'Space Mono',monospace}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:var(--fn);min-height:100vh}
+/* Header */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;border-bottom:1px solid var(--bdr);background:rgba(5,10,15,0.98);position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.wm{font-size:20px;font-weight:800;letter-spacing:4px;color:var(--acc)}
+.tg{font-size:9px;color:var(--mut);letter-spacing:2px;font-family:var(--fm);margin-top:2px}
+.status{display:flex;align-items:center;gap:7px;padding:5px 13px;border:1px solid var(--bdr);border-radius:20px;font-size:10px;font-family:var(--fm);color:var(--saf)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--saf);animation:blink 2s infinite}
+.dot.off{background:var(--dng);animation:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+/* Main */
+.main{padding:24px 28px;max-width:1160px;margin:0 auto}
+/* Tabs */
+.tabs{display:flex;gap:3px;background:var(--s1);padding:4px;border-radius:12px;border:1px solid var(--bdr);margin-bottom:22px}
+.tab{flex:1;padding:10px 6px;background:none;border:none;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:var(--fn);font-size:12px;font-weight:600;color:var(--mut);letter-spacing:1px;transition:all 0.18s}
+.tab.on{background:var(--s2);color:var(--acc);border:1px solid var(--bdr)}
+.tab:hover:not(.on){color:var(--txt)}
+/* Grid */
+.grid{display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+/* Drop zone */
+.dz{border:1.5px dashed var(--bdr);border-radius:14px;background:var(--s1);min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;cursor:pointer;transition:all 0.18s;padding:20px;position:relative}
+.dz:hover,.dz.over{border-color:rgba(0,200,255,0.4);background:rgba(0,200,255,0.04)}
+.dz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:36px}
+.dz-lbl{font-size:13px;color:var(--mut);text-align:center}
+.dz-lbl strong{color:var(--acc)}
+.dz-fmt{font-size:10px;color:var(--mut);font-family:var(--fm);letter-spacing:1px}
+.dz-fn{font-size:11px;color:var(--saf);font-family:var(--fm);text-align:center}
+/* Progress */
+.prog-wrap{margin-top:8px;display:none}
+.prog-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);font-family:var(--fm);margin-bottom:4px}
+.prog-bg{height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:var(--acc);border-radius:2px;transition:width 0.3s;width:0}
+/* Textarea */
+.ta{width:100%;min-height:190px;background:var(--s1);border:1.5px solid var(--bdr);border-radius:13px;padding:16px;color:var(--txt);font-family:var(--fm);font-size:12px;line-height:1.8;resize:vertical;outline:none;transition:border-color 0.2s}
+.ta:focus{border-color:rgba(0,200,255,0.38)}
+.ta::placeholder{color:var(--mut)}
+/* Buttons */
+.btn{width:100%;margin-top:10px;padding:12px;background:var(--acc);border:none;border-radius:8px;color:#050a0f;font-family:var(--fn);font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all 0.18s}
+.btn:hover:not(:disabled){opacity:0.85;transform:translateY(-1px)}
+.btn:disabled{opacity:0.3;cursor:not-allowed;transform:none}
+/* Cards */
+.rc{background:var(--s2);border:1px solid var(--bdr);border-radius:12px;padding:16px;margin-bottom:14px;animation:fi 0.3s ease}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.rct{font-size:10px;letter-spacing:2px;color:var(--mut);font-family:var(--fm);margin-bottom:12px;text-transform:uppercase}
+/* Verdict */
+.verdict-box{text-align:center;padding:8px 0}
+.vbadge{display:inline-block;padding:8px 20px;border-radius:6px;font-size:20px;font-weight:800;letter-spacing:3px;margin-bottom:8px}
+.v-fake{background:rgba(255,77,109,0.15);color:var(--dng);border:1px solid rgba(255,77,109,0.3)}
+.v-real{background:rgba(0,255,157,0.1);color:var(--saf);border:1px solid rgba(0,255,157,0.25)}
+.v-wait{background:rgba(0,200,255,0.08);color:var(--acc);border:1px solid rgba(0,200,255,0.2)}
+.vsub{font-size:11px;color:var(--mut);font-family:var(--fm)}
+/* Conf bar */
+.cb-row{margin-bottom:10px}
+.cb-lbls{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);font-family:var(--fm);margin-bottom:4px}
+.cb-bg{height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden}
+.cb-fill{height:100%;border-radius:3px;transition:width 0.8s ease}
+/* Metric grid */
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.mi{background:var(--s1);border-radius:8px;padding:10px 12px;border:1px solid var(--bdr)}
+.ml{font-size:10px;color:var(--mut);letter-spacing:1px;font-family:var(--fm);margin-bottom:3px}
+.mv{font-size:17px;font-weight:700}
+/* Spinner */
+.spin-wrap{text-align:center;padding:28px}
+.spin{width:44px;height:44px;border:2px solid rgba(0,200,255,0.1);border-top:2px solid var(--acc);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.spin-msg{font-size:11px;color:var(--acc);font-family:var(--fm);letter-spacing:2px}
+/* Charts */
+.chart-h180{height:180px;position:relative}
+.chart-h130{height:130px;position:relative}
+.chart-h140{height:140px;position:relative}
+/* Gauge */
+.gauge-row{display:flex;align-items:center;gap:16px}
+.gauge-wrap{position:relative;width:130px;height:130px;flex-shrink:0}
+.gauge-ctr{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.gauge-pct{font-size:26px;font-weight:800;line-height:1}
+.gauge-lbl{font-size:10px;color:var(--mut);font-family:var(--fm);margin-top:3px}
+.conf-col{flex:1}
+/* Preview */
+.prev-wrap{margin-top:14px;display:none}
+.prev-wrap img,.prev-wrap video{width:100%;border-radius:10px;border:1px solid var(--bdr);display:block}
+.prev-img-pos{position:relative}
+.hm-overlay{position:absolute;inset:0;border-radius:10px;opacity:0;transition:opacity 0.5s;pointer-events:none;object-fit:cover;width:100%;height:100%}
+.fake-badge{position:absolute;top:8px;left:8px;font-size:10px;font-family:var(--fm);padding:3px 8px;border-radius:4px;font-weight:700;display:none}
+/* Text map */
+.thw{background:var(--s1);border:1px solid var(--bdr);border-radius:9px;padding:14px;font-size:12px;line-height:1.9;font-family:var(--fm);max-height:220px;overflow-y:auto}
+.hl-h{background:rgba(255,77,109,0.3);border-bottom:2px solid var(--dng);padding:1px 2px;border-radius:2px}
+.hl-m{background:rgba(255,165,0,0.2);border-bottom:2px solid var(--wrn);padding:1px 2px;border-radius:2px}
+.hl-l{background:rgba(0,255,157,0.1);border-bottom:1px solid var(--saf);padding:1px 2px;border-radius:2px}
+.leg{display:flex;gap:12px;margin-top:9px;flex-wrap:wrap}
+.li{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--mut);font-family:var(--fm)}
+.ld{width:9px;height:9px;border-radius:2px}
+/* Pattern */
+.pat{padding:7px 11px;border-radius:5px;margin-bottom:5px;font-size:11px;font-family:var(--fm);border-left:3px solid;line-height:1.5}
+.pat-h{background:rgba(255,77,109,0.08);border-color:var(--dng)}
+.pat-m{background:rgba(255,165,0,0.08);border-color:var(--wrn)}
+.pat-l{background:rgba(0,255,157,0.06);border-color:var(--saf)}
+.pat-sc{float:right;font-weight:700;font-size:10px}
+/* Spec canvas */
+.spec-c{width:100%;border-radius:8px;display:block}
+/* Chkbox */
+.chk{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:10px;color:var(--mut);font-family:var(--fm);margin-top:9px;user-select:none}
+.chk input{accent-color:var(--acc);cursor:pointer}
+/* Error */
+.err-box{color:var(--dng);font-family:var(--fm);font-size:12px;line-height:1.8;padding:14px}
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px}
+audio{accent-color:var(--acc);width:100%;margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo">
+    <svg width="36" height="36" viewBox="0 0 38 38" fill="none">
+      <polygon points="19,3 35,12 35,26 19,35 3,26 3,12" fill="none" stroke="#00c8ff" stroke-width="1.5"/>
+      <polygon points="19,8 30,14 30,24 19,30 8,24 8,14" fill="rgba(0,200,255,0.08)" stroke="#00c8ff" stroke-width="0.8"/>
+      <circle cx="19" cy="19" r="5" fill="#00c8ff" opacity="0.9"/>
+    </svg>
+    <div>
+      <div class="wm">AEGIS AI</div>
+      <div class="tg">DEEPFAKE INTELLIGENCE PLATFORM</div>
+    </div>
+  </div>
+  <div class="status">
+    <div class="dot off" id="sdot"></div>
+    <span id="stxt">CONNECTING...</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="tabs">
+    <button class="tab on" onclick="switchTab('image',this)">🖼 IMAGE</button>
+    <button class="tab"    onclick="switchTab('video',this)">🎬 VIDEO</button>
+    <button class="tab"    onclick="switchTab('audio',this)">🎙 AUDIO</button>
+    <button class="tab"    onclick="switchTab('text', this)">📝 TEXT</button>
+  </div>
+
+  <!-- IMAGE -->
+  <div id="p-image" class="grid">
+    <div>
+      <div class="dz" id="dz-image" ondragover="dzOver(event,'image')" ondragleave="dzLeave(event,'image')" ondrop="dzDrop(event,'image')">
+        <input type="file" accept="image/*" onchange="filePicked(this,'image')">
+        <div class="dz-icon">🖼</div>
+        <div class="dz-lbl"><strong>Drop image here</strong> or click to browse</div>
+        <div class="dz-fmt">JPG · PNG · WEBP · BMP</div>
+        <div class="dz-fn" id="fn-image"></div>
+      </div>
+      <div class="prog-wrap" id="prog-image">
+        <div class="prog-lbl"><span>UPLOADING</span><span id="pp-image">0%</span></div>
+        <div class="prog-bg"><div class="prog-fill" id="pf-image"></div></div>
+      </div>
+      <button class="btn" id="btn-image" onclick="doAnalyze('image')" disabled>ANALYZE →</button>
+      <div class="prev-wrap" id="prev-image">
+        <div class="prev-img-pos">
+          <img id="img-prev" src="" alt="preview">
+          <img id="img-hm" class="hm-overlay" src="" alt="heatmap">
+          <div class="fake-badge" id="img-badge"></div>
+        </div>
+        <label class="chk" id="hm-lbl" style="display:none">
+          <input type="checkbox" id="hm-chk" onchange="toggleHM()"> SHOW ELA HEATMAP
+        </label>
+      </div>
+    </div>
+    <div id="r-image"><div class="rc"><div class="rct">VERDICT</div><div class="verdict-box"><div class="vbadge v-wait">AWAITING INPUT</div><div class="vsub">Upload an image to begin</div></div></div></div>
+  </div>
+
+  <!-- VIDEO -->
+  <div id="p-video" class="grid" style="display:none">
+    <div>
+      <div class="dz" id="dz-video" ondragover="dzOver(event,'video')" ondragleave="dzLeave(event,'video')" ondrop="dzDrop(event,'video')">
+        <input type="file" accept="video/*" onchange="filePicked(this,'video')">
+        <div class="dz-icon">🎬</div>
+        <div class="dz-lbl"><strong>Drop video here</strong> or click to browse</div>
+        <div class="dz-fmt">MP4 · MOV · AVI · WEBM</div>
+        <div class="dz-fn" id="fn-video"></div>
+      </div>
+      <div class="prog-wrap" id="prog-video">
+        <div class="prog-lbl"><span>UPLOADING</span><span id="pp-video">0%</span></div>
+        <div class="prog-bg"><div class="prog-fill" id="pf-video"></div></div>
+      </div>
+      <button class="btn" id="btn-video" onclick="doAnalyze('video')" disabled>ANALYZE →</button>
+      <div class="prev-wrap" id="prev-video">
+        <video id="vid-prev" controls></video>
+      </div>
+    </div>
+    <div id="r-video"><div class="rc"><div class="rct">VERDICT</div><div class="verdict-box"><div class="vbadge v-wait">AWAITING INPUT</div><div class="vsub">Upload a video to begin</div></div></div></div>
+  </div>
+
+  <!-- AUDIO -->
+  <div id="p-audio" class="grid" style="display:none">
+    <div>
+      <div class="dz" id="dz-audio" ondragover="dzOver(event,'audio')" ondragleave="dzLeave(event,'audio')" ondrop="dzDrop(event,'audio')">
+        <input type="file" accept="audio/*" onchange="filePicked(this,'audio')">
+        <div class="dz-icon">🎙</div>
+        <div class="dz-lbl"><strong>Drop audio here</strong> or click to browse</div>
+        <div class="dz-fmt">MP3 · WAV · FLAC · AAC</div>
+        <div class="dz-fn" id="fn-audio"></div>
+      </div>
+      <div class="prog-wrap" id="prog-audio">
+        <div class="prog-lbl"><span>UPLOADING</span><span id="pp-audio">0%</span></div>
+        <div class="prog-bg"><div class="prog-fill" id="pf-audio"></div></div>
+      </div>
+      <button class="btn" id="btn-audio" onclick="doAnalyze('audio')" disabled>ANALYZE →</button>
+      <div class="prev-wrap" id="prev-audio">
+        <audio id="aud-prev" controls></audio>
+        <div class="rc">
+          <div class="rct">SPECTRAL HEATMAP</div>
+          <canvas id="spec-canvas" class="spec-c" height="110"></canvas>
+          <label class="chk"><input type="checkbox" id="spec-chk" checked onchange="redrawSpec()"> SHOW ANOMALY OVERLAY</label>
+        </div>
+      </div>
+    </div>
+    <div id="r-audio"><div class="rc"><div class="rct">VERDICT</div><div class="verdict-box"><div class="vbadge v-wait">AWAITING INPUT</div><div class="vsub">Upload audio to begin</div></div></div></div>
+  </div>
+
+  <!-- TEXT -->
+  <div id="p-text" class="grid" style="display:none">
+    <div>
+      <textarea class="ta" id="ta" placeholder="Paste text here to detect if it was written by AI (GPT-4, Claude, Gemini, etc.)..." oninput="taChange()"></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <span style="font-size:10px;color:var(--mut);font-family:var(--fm)" id="tcc">0 chars</span>
+        <button class="btn" id="btn-text" onclick="doAnalyze('text')" disabled style="width:auto;padding:10px 24px">ANALYZE →</button>
+      </div>
+      <div id="text-map" style="margin-top:14px;display:none">
+        <div class="rc">
+          <div class="rct">AI USAGE MAP</div>
+          <div class="thw" id="thw"></div>
+          <div class="leg">
+            <div class="li"><div class="ld" style="background:rgba(255,77,109,0.5);border:1px solid var(--dng)"></div>HIGH AI</div>
+            <div class="li"><div class="ld" style="background:rgba(255,165,0,0.4);border:1px solid var(--wrn)"></div>MODERATE</div>
+            <div class="li"><div class="ld" style="background:rgba(0,255,157,0.2);border:1px solid var(--saf)"></div>HUMAN-LIKE</div>
+          </div>
+        </div>
+        <div class="rc" id="pat-box">
+          <div class="rct">AI PATTERN SIGNATURES</div>
+          <div id="pat-list"></div>
+        </div>
+      </div>
+    </div>
+    <div id="r-text"><div class="rc"><div class="rct">VERDICT</div><div class="verdict-box"><div class="vbadge v-wait">AWAITING INPUT</div><div class="vsub">Paste text to begin</div></div></div></div>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+const files = {};
+let charts = {};
+let lastAudioResult = null;
+
+// ── Health ────────────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    const d = await r.json();
+    if (d.status === 'ok') {
+      document.getElementById('sdot').className = 'dot';
+      document.getElementById('stxt').textContent = 'SYSTEMS ONLINE';
+    }
+  } catch(e) {
+    document.getElementById('sdot').className = 'dot off';
+    document.getElementById('stxt').textContent = 'OFFLINE — start python app.py';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 8000);
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+let curMode = 'image';
+function switchTab(mode, btn) {
+  curMode = mode;
+  ['image','video','audio','text'].forEach(m => {
+    document.getElementById('p-' + m).style.display = m === mode ? '' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+}
+
+// ── Drag & Drop ───────────────────────────────────────────────────────────────
+function dzOver(e, m)  { e.preventDefault(); document.getElementById('dz-'+m).classList.add('over'); }
+function dzLeave(e, m) { document.getElementById('dz-'+m).classList.remove('over'); }
+function dzDrop(e, m)  { e.preventDefault(); dzLeave(e, m); const f = e.dataTransfer.files[0]; if(f) setFile(f, m); }
+function filePicked(inp, m) { if(inp.files[0]) setFile(inp.files[0], m); }
+
+function setFile(f, m) {
+  files[m] = f;
+  document.getElementById('fn-' + m).textContent = '\u2713 ' + f.name;
+  document.getElementById('btn-' + m).disabled = false;
+  const url = URL.createObjectURL(f);
+  if (m === 'image') {
+    document.getElementById('img-prev').src = url;
+    document.getElementById('prev-image').style.display = 'block';
+    document.getElementById('img-hm').style.opacity = '0';
+    document.getElementById('hm-lbl').style.display = 'none';
+    document.getElementById('img-badge').style.display = 'none';
+  } else if (m === 'video') {
+    document.getElementById('vid-prev').src = url;
+    document.getElementById('prev-video').style.display = 'block';
+  } else if (m === 'audio') {
+    document.getElementById('aud-prev').src = url;
+    document.getElementById('prev-audio').style.display = 'block';
+    drawSpec(false, []);
+  }
+}
+
+function taChange() {
+  const v = document.getElementById('ta').value;
+  document.getElementById('tcc').textContent = v.length + ' chars';
+  document.getElementById('btn-text').disabled = v.trim().length < 20;
+}
+
+// ── Analyze ───────────────────────────────────────────────────────────────────
+async function doAnalyze(mode) {
+  const btn = document.getElementById('btn-' + mode);
+  btn.disabled = true;
+  btn.textContent = 'ANALYZING...';
+  showSpinner(mode);
+  const t0 = Date.now();
+
+  try {
+    let data;
+    if (mode === 'text') {
+      const ctrl = new AbortController();
+      const tid  = setTimeout(() => ctrl.abort(), 30000);
+      const r = await fetch(API + '/text/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: document.getElementById('ta').value }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(tid);
+      data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Server error ' + r.status);
+    } else {
+      data = await uploadFile(mode, files[mode]);
+    }
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+    renderResults(mode, data, elapsed);
+  } catch(e) {
+    showError(mode, e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'ANALYZE \u2192';
+    const pw = document.getElementById('prog-' + mode);
+    if (pw) pw.style.display = 'none';
+  }
+}
+
+function uploadFile(mode, file) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append('file', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API + '/' + mode + '/analyze');
+    xhr.timeout = 180000;
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable) {
+        const pct = Math.round((e.loaded / e.total) * 100);
+        const pw = document.getElementById('prog-' + mode);
+        const pf = document.getElementById('pf-' + mode);
+        const pp = document.getElementById('pp-' + mode);
+        if (pw) pw.style.display = 'block';
+        if (pf) pf.style.width = pct + '%';
+        if (pp) pp.textContent = pct + '%';
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const d = JSON.parse(xhr.responseText);
+        if (xhr.status === 200) resolve(d);
+        else reject(new Error(d.error || 'Server error ' + xhr.status));
+      } catch(e) {
+        reject(new Error('Invalid server response. Is Flask running on port 5000?'));
+      }
+    };
+    xhr.onerror   = () => reject(new Error('Cannot connect. Start Flask: cd backend \u2192 python app.py'));
+    xhr.ontimeout = () => reject(new Error('Request timed out. File may be too large.'));
+    xhr.send(form);
+  });
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function showSpinner(mode) {
+  const msgs = {image:'Running forensic analysis...',video:'Analysing frames...',audio:'Spectral analysis...',text:'Scoring text...'};
+  setR(mode, '<div class="rc"><div class="spin-wrap"><div class="spin"></div><div class="spin-msg">' + (msgs[mode]||'ANALYZING...') + '</div></div></div>');
+}
+
+function showError(mode, msg) {
+  setR(mode, '<div class="rc"><div class="rct">ERROR</div><div class="err-box">'
+    + msg + '<br><br><span style="color:var(--mut)">Make sure Flask is running: <code>cd backend</code> then <code>python app.py</code></span></div></div>');
+}
+
+function setR(mode, html) { document.getElementById('r-' + mode).innerHTML = html; }
+
+function renderResults(mode, d, elapsed) {
+  const fake  = d.is_fake;
+  const fpct  = Math.round(d.fake_confidence * 100);
+  const rpct  = Math.round(d.real_confidence * 100);
+  const vCls  = fake ? 'v-fake' : 'v-real';
+  const vTxt  = fake ? ('\u26a0 ' + d.verdict) : ('\u2713 ' + d.verdict);
+  const vSub  = fake
+    ? 'Manipulation detected \u00b7 ' + fpct + '% confidence \u00b7 ' + elapsed + 's'
+    : 'No manipulation detected \u00b7 ' + rpct + '% authentic \u00b7 ' + elapsed + 's';
+
+  let html = '<div class="rc"><div class="rct">VERDICT</div>'
+    + '<div class="verdict-box">'
+    + '<div class="vbadge ' + vCls + '">' + vTxt + '</div>'
+    + '<div class="vsub">' + vSub + '</div>'
+    + '</div></div>';
+
+  // Confidence
+  html += '<div class="rc"><div class="rct">CONFIDENCE</div>'
+    + '<div class="gauge-row">'
+    + '<div class="gauge-wrap"><canvas id="gauge-' + mode + '" width="130" height="130"></canvas>'
+    + '<div class="gauge-ctr"><div class="gauge-pct" style="color:' + (fake?'var(--dng)':'var(--saf)') + '">' + fpct + '%</div>'
+    + '<div class="gauge-lbl">' + (fake?'FAKE':'REAL') + '</div></div></div>'
+    + '<div class="conf-col">' + cbar('DEEPFAKE', fpct, fake?'var(--dng)':'var(--saf)') + cbar('AUTHENTIC', rpct, 'var(--saf)') + '</div>'
+    + '</div></div>';
+
+  // Metrics
+  if (d.metrics) {
+    html += '<div class="rc"><div class="rct">METRICS</div><div class="mg">';
+    const m = d.metrics;
+    if (mode === 'image') {
+      html += mi('ELA SCORE',    m.ela_score + '%',      fake?'var(--dng)':'var(--saf)');
+      html += mi('NOISE',        m.noise_ratio_db + ' dB','var(--txt)');
+      html += mi('JPEG GHOST',   m.jpeg_ghost?'YES':'NO', m.jpeg_ghost?'var(--dng)':'var(--saf)');
+      html += mi('FREQ ANOMALY', m.frequency_anomaly>0.4?'HIGH':'NORMAL', m.frequency_anomaly>0.4?'var(--dng)':'var(--saf)');
+    } else if (mode === 'video') {
+      html += mi('FRAMES',     m.total_frames_analyzed, 'var(--acc)');
+      html += mi('FAKE FRAMES',m.fake_frames,            fake?'var(--dng)':'var(--saf)');
+      html += mi('DURATION',   m.duration_sec + 's',     'var(--txt)');
+      html += mi('FACE SWAP',  m.face_swap_detected?'YES':'NO', m.face_swap_detected?'var(--dng)':'var(--saf)');
+    } else if (mode === 'audio') {
+      html += mi('PITCH VAR',  '\u00b1' + m.pitch_variance + 'Hz', m.prosody_natural?'var(--saf)':'var(--dng)');
+      html += mi('PROSODY',    m.prosody_natural?'NATURAL':'FLAT',  m.prosody_natural?'var(--saf)':'var(--dng)');
+      html += mi('BREATH SYNC',m.breath_sync?'PRESENT':'MISSING',  m.breath_sync?'var(--saf)':'var(--dng)');
+      html += mi('DURATION',   m.duration_sec + 's',                'var(--txt)');
+    } else {
+      html += mi('PERPLEXITY', m.perplexity,   fake?'var(--dng)':'var(--saf)');
+      html += mi('BURSTINESS', (m.burstiness||0).toFixed(2), fake?'var(--dng)':'var(--saf)');
+      html += mi('GPT-4 MATCH',Math.round((d.ai_model_scores?.['GPT-4']||0)*100)+'%','var(--acc)');
+      html += mi('WORDS',      m.word_count,   'var(--txt)');
+    }
+    html += '</div></div>';
+  }
+
+  // Forensic bar chart
+  if (d.forensic_signals && Object.keys(d.forensic_signals).length > 0) {
+    html += '<div class="rc"><div class="rct">FORENSIC SIGNALS</div><div class="chart-h180"><canvas id="bar-' + mode + '"></canvas></div></div>';
+  }
+
+  // Video timeline
+  if (mode === 'video' && d.timeline) {
+    html += '<div class="rc"><div class="rct">TEMPORAL ANOMALY TIMELINE</div><div class="chart-h130"><canvas id="tl-' + mode + '"></canvas></div>'
+      + '<div style="display:flex;justify-content:space-between;font-size:9px;color:var(--mut);font-family:var(--fm);margin-top:4px">'
+      + '<span>0s</span><span style="color:var(--dng)">\u25cf High</span><span style="color:var(--wrn)">\u25cf Mid</span><span style="color:var(--saf)">\u25cf Low</span><span>' + (d.metrics?.duration_sec||'?') + 's</span></div></div>';
+  }
+
+  // AI model chart for text
+  if (mode === 'text' && d.ai_model_scores) {
+    html += '<div class="rc"><div class="rct">AI MODEL ATTRIBUTION</div><div class="chart-h140"><canvas id="ai-' + mode + '"></canvas></div></div>';
+  }
+
+  setR(mode, html);
+
+  // Charts
+  requestAnimationFrame(() => {
+    drawGauge('gauge-' + mode, fpct, fake);
+    if (d.forensic_signals) drawBar('bar-' + mode, d.forensic_signals);
+    if (mode === 'video' && d.timeline) drawTimeline('tl-' + mode, d.timeline);
+    if (mode === 'text' && d.ai_model_scores) drawAI('ai-' + mode, d.ai_model_scores);
+  });
+
+  // Image overlays
+  if (mode === 'image') {
+    const badge = document.getElementById('img-badge');
+    badge.textContent = fake ? '\u26a0 DEEPFAKE' : '\u2713 AUTHENTIC';
+    badge.style.cssText = 'display:block;background:' + (fake?'rgba(255,77,109,0.88)':'rgba(0,255,157,0.88)') + ';color:' + (fake?'#fff':'#050a0f');
+    if (d.heatmaps?.ela) {
+      document.getElementById('img-hm').src = 'data:image/png;base64,' + d.heatmaps.ela;
+      document.getElementById('hm-lbl').style.display = 'flex';
+    }
+  }
+
+  // Audio spectrogram
+  if (mode === 'audio') {
+    lastAudioResult = d;
+    drawSpec(d.is_fake && document.getElementById('spec-chk').checked, d.anomaly_regions||[]);
+  }
+
+  // Text map
+  if (mode === 'text' && d.sentences) {
+    document.getElementById('text-map').style.display = 'block';
+    renderTextMap(d.sentences);
+    if (d.patterns) renderPatterns(d.patterns);
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function cbar(lbl, pct, col) {
+  return '<div class="cb-row"><div class="cb-lbls"><span>' + lbl + '</span><span>' + pct + '%</span></div>'
+    + '<div class="cb-bg"><div class="cb-fill" style="width:' + pct + '%;background:' + col + '"></div></div></div>';
+}
+function mi(lbl, val, col) {
+  return '<div class="mi"><div class="ml">' + lbl + '</div><div class="mv" style="color:' + col + '">' + val + '</div></div>';
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+function killChart(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+function drawGauge(id, pct, fake) {
+  killChart(id);
+  const el = document.getElementById(id); if(!el) return;
+  const col = fake ? '#ff4d6d' : '#00ff9d';
+  const bg  = fake ? 'rgba(255,77,109,0.1)' : 'rgba(0,255,157,0.08)';
+  charts[id] = new Chart(el, {
+    type: 'doughnut',
+    data: { datasets:[{ data:[pct,100-pct], backgroundColor:[col,bg], borderWidth:0, borderRadius:5 }] },
+    options: { cutout:'76%', responsive:false, animation:{duration:900}, plugins:{legend:{display:false},tooltip:{enabled:false}} }
+  });
+}
+
+function drawBar(id, signals) {
+  killChart(id);
+  const el = document.getElementById(id); if(!el) return;
+  const lbls = Object.keys(signals);
+  const vals = Object.values(signals).map(v => Math.round(v*100));
+  const cols = vals.map(v => v>60?'rgba(255,77,109,0.8)':v>35?'rgba(255,165,0,0.75)':'rgba(0,255,157,0.65)');
+  charts[id] = new Chart(el, {
+    type:'bar',
+    data:{ labels:lbls, datasets:[{ data:vals, backgroundColor:cols, borderWidth:0, borderRadius:4 }] },
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, animation:{duration:700},
+      scales:{
+        x:{min:0,max:100,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5a7a99',font:{size:9,family:"'Space Mono',monospace"},callback:v=>v+'%'}},
+        y:{grid:{display:false},ticks:{color:'#9ab8d0',font:{size:9,family:"'Space Mono',monospace"}}}
+      },
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+function drawTimeline(id, data) {
+  killChart(id);
+  const el = document.getElementById(id); if(!el) return;
+  const cols = data.map(v => v>0.5?'rgba(255,77,109,0.85)':v>0.3?'rgba(255,165,0,0.75)':'rgba(0,255,157,0.6)');
+  charts[id] = new Chart(el, {
+    type:'bar',
+    data:{ labels:data.map((_,i)=>i), datasets:[{ data:data.map(v=>Math.round(v*100)), backgroundColor:cols, borderWidth:0, borderRadius:2 }] },
+    options:{ responsive:true, maintainAspectRatio:false, animation:{duration:600},
+      scales:{ x:{display:false}, y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5a7a99',font:{size:9,family:"'Space Mono',monospace"},callback:v=>v+'%'}} },
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+function drawAI(id, scores) {
+  killChart(id);
+  const el = document.getElementById(id); if(!el) return;
+  charts[id] = new Chart(el, {
+    type:'bar',
+    data:{ labels:Object.keys(scores), datasets:[{ data:Object.values(scores).map(v=>Math.round(v*100)),
+      backgroundColor:['rgba(0,200,255,0.7)','rgba(120,160,255,0.7)','rgba(80,200,200,0.7)','rgba(100,180,255,0.7)','rgba(150,130,255,0.7)'],
+      borderWidth:0, borderRadius:5 }] },
+    options:{ responsive:true, maintainAspectRatio:false, animation:{duration:700},
+      scales:{ x:{grid:{display:false},ticks:{color:'#9ab8d0',font:{size:9,family:"'Space Mono',monospace"}}},
+               y:{min:0,max:100,grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5a7a99',font:{size:9,family:"'Space Mono',monospace"},callback:v=>v+'%'}} },
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+// ── Spectrogram ───────────────────────────────────────────────────────────────
+function drawSpec(showAnomaly, regions) {
+  const c = document.getElementById('spec-canvas'); if(!c) return;
+  const W = c.offsetWidth||380; c.width=W; c.height=110;
+  const ctx = c.getContext('2d'); ctx.clearRect(0,0,W,110);
+  const bars = Math.round(W/3);
+  for(let i=0;i<bars;i++){
+    const x=i*(W/bars); const h=22+Math.abs(Math.sin(i*0.28+Math.random()*0.35))*70+Math.random()*16;
+    const it=0.3+Math.random()*0.6;
+    ctx.fillStyle='rgba(0,'+(Math.round(140+it*80))+','+(Math.round(190+it*55))+','+(0.4+it*0.4)+')';
+    ctx.fillRect(x,110-h,W/bars-1,h);
+  }
+  if(showAnomaly&&regions&&regions.length){
+    regions.forEach(r=>{
+      const x=r.start_frac*W; const w=r.end_frac*W-x;
+      ctx.fillStyle='rgba(255,60,80,0.25)'; ctx.fillRect(x,0,w,110);
+      ctx.strokeStyle='rgba(255,60,80,0.7)'; ctx.lineWidth=1.5; ctx.strokeRect(x,0,w,110);
+      ctx.fillStyle='rgba(255,80,80,0.9)'; ctx.font="9px 'Space Mono',monospace"; ctx.fillText('ANOMALY',x+3,12);
+    });
+  }
+}
+function redrawSpec() {
+  if(!lastAudioResult) return;
+  drawSpec(lastAudioResult.is_fake && document.getElementById('spec-chk').checked, lastAudioResult.anomaly_regions||[]);
+}
+
+// ── Heatmap toggle ────────────────────────────────────────────────────────────
+function toggleHM() {
+  const on = document.getElementById('hm-chk').checked;
+  document.getElementById('img-hm').style.opacity = on ? '0.70' : '0';
+}
+
+// ── Text map ──────────────────────────────────────────────────────────────────
+function renderTextMap(sents) {
+  const el = document.getElementById('thw');
+  el.innerHTML = sents.map(s => {
+    const cls = s.level==='high'?'hl-h':s.level==='mid'?'hl-m':'hl-l';
+    return '<span class="' + cls + '" title="AI prob: ' + Math.round((s.ai_probability||0)*100) + '%">' + s.text + ' </span>';
+  }).join('');
+}
+function renderPatterns(pats) {
+  const el = document.getElementById('pat-list');
+  el.innerHTML = pats.map(p => {
+    const cls = p.level==='high'?'pat-h':p.level==='mid'?'pat-m':'pat-l';
+    const col = p.level==='high'?'var(--dng)':p.level==='mid'?'var(--wrn)':'var(--saf)';
+    return '<div class="pat ' + cls + '"><span class="pat-sc" style="color:' + col + '">' + p.score + '</span>' + p.text + '</div>';
+  }).join('');
+}
+</script>
+</body>
+</html>
